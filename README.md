@@ -1,10 +1,12 @@
 <div align="center">
 
+<img src="logo.png" alt="EndGrid DeployFusion" width="120"/>
+
 # EndGrid DeployFusion
 
 **Enterprise Application Packaging & Deployment Automation**
 
-[![Version](https://img.shields.io/badge/version-1.0.1-6366F1?style=flat-square)](https://github.com/endgridlabs/DeployFusion/releases)
+[![Version](https://img.shields.io/badge/version-2.3.0-6366F1?style=flat-square)](https://github.com/endgridlabs/DeployFusion/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows-blue?style=flat-square)](https://github.com/endgridlabs/DeployFusion)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
@@ -21,7 +23,65 @@ EndGrid DeployFusion is a **free, open-source Windows desktop tool** built for S
 
 Tasks that previously required 30–60 minutes of manual console work (creating the app, writing PSADT scripts, creating collections, setting up deployments) are completed in under **2 minutes**, with zero scripting knowledge required.
 
-This is DeployFusion's **first public release (v1.0.1)** — the tool has been in active daily use packaging real production applications for months beforehand; this release is the first one built for the community.
+### What's new in v2.3.0
+
+A security release. It closes every finding of the pre-audit security review and fixes the issues found rolling 2.3 out on a production site. **Read the [upgrade steps](docs/release-notes/RELEASE_NOTES_2.3.0.md#upgrading) first:** a SQL script must run once, and the worker gets its own certificate.
+
+**[2.3.0 release notes](docs/release-notes/RELEASE_NOTES_2.3.0.md)** · [Documentation](docs/README.md) · [Portal quick-start](docs/PORTAL_QUICKSTART.md) · [Worker certificate](docs/INTUNE_CERTIFICATE_SETUP.md) · [Security model](SECURITY.md)
+
+- **Approvals attested by SQL Server.** A trigger records the login that approved each portal request, so a forged database row can no longer start a deployment.
+- **No secrets on disk.** The Intune client secret and AI key live for the session only. Unattended sign-in uses a certificate, and the worker has its own, so the server needs nobody signed in.
+- **A locked-down portal server.** The data folder is SYSTEM and Administrators only, the worker's work files are private, and `IntuneWinAppUtil.exe` is signature-checked before every use.
+- **Safer by default.** SQL certificate validation is on, webhooks are HTTPS only, and every WQL query is escaped.
+- **Fixes:** portal requests could not be submitted on databases with the attestation trigger; Settings could not be saved when the SCCM test failed to run; MSI downloads kept an EXE uninstall command; builds without the SCCM console now stop instead of shipping stub libraries.
+
+### What's new in v2.2.0
+
+The biggest update since 2.0.1, and it includes everything built for 2.1 (which was not released on its own). An approved portal request now lands on the requester's devices and they are told; approving, watching and updating apps takes fewer clicks; and Intune works for admins with or without an app registration.
+
+[Full 2.2 notes](docs/release-notes/RELEASE_NOTES_2.2.0.md) · [Full 2.1 notes](docs/release-notes/RELEASE_NOTES_2.1.0.md) · [Portal quick-start](docs/PORTAL_QUICKSTART.md) · [Portal guide](docs/PORTAL.md)
+
+**Self-service portal, end to end**
+- **Delivery to the requester.** After publishing, the worker adds the requester's primary devices to the SCCM *Available* collection and their account to the Intune group (or *Required*, by setting). **On by default:** read the [2.2 upgrade notes](docs/release-notes/RELEASE_NOTES_2.2.0.md) first.
+- **Requester notifications** by email and/or a Teams flow: approved, rejected, installer needed, ready, delayed ([docs/REQUESTER_NOTIFICATIONS.md](docs/REQUESTER_NOTIFICATIONS.md)).
+- **Install status** read back from SCCM and Intune: "installed on PC-0142" for the requester, totals for IT.
+- **Requests for others (up to 25 people and devices) and removal requests**, both reviewed like any request.
+- **Safer uploads.** Custom installers are scanned with Microsoft Defender and their signature checked; a threat or broken signature is never packaged.
+- **Optional test install** of each new package on a test VM before anyone receives it ([docs/TEST_INSTALL.md](docs/TEST_INSTALL.md)).
+- **A smarter catalog:** category chips, *Popular in your department*, and on each Request page how long approval usually takes and how often the app is approved.
+
+**Approvals**
+- **Approve from the portal's Review page** (Approvers and Super Admins), with the same checks and audit trail as the desktop app and Teams.
+- **Teams alerts for portal requests:** new request, reminders, decision and outcome. Reminders carry the Approve/Reject card and an *Open review* button, and the worker applies the answer itself, so no desktop app has to be open.
+- **Pre-approved apps (fast lane).** Super Admins pre-approve catalog apps; their requests are labelled and go to the top of every approval queue. **A person still approves every one.**
+
+**For IT**
+- **Dashboard**, **worker health** with certificate-expiry warnings, **pause the queue**, **retry all failed**.
+- **Update detection** for portal-published apps, with one-click update requests, and **safe-to-update apps** whose update request the worker raises itself (still approved by a person).
+- **Weekly IT digest** email: requests, approval times, failures, updates and certificates about to expire.
+- **Portal JSON API** for ServiceNow and scripts ([docs/PORTAL_API.md](docs/PORTAL_API.md)).
+
+**Desktop app and CLI**
+- **Check my setup** (Settings and About) tests SQL, the SCCM console, Intune sign-in and certificate expiry, webhooks and the worker in one click. `deployfusion doctor` runs the same checks and exits with code 3 when one fails.
+- **Intune without an app registration.** Turn unattended mode off and sign in with your own account; leave the tenant and client ID blank to use Microsoft's Graph Command Line Tools app. Enterprise certificate sign-in is unchanged, and the sign-in method is now set per machine.
+- **What's new** after an upgrade, and the **dark theme in every dialog**, including the first-run wizard.
+
+**Security and fixes**
+- Patched dependencies (CVE-2026-70179, CVE-2026-84008, CVE-2026-70162), stricter job authorization, strict recipient validation, and a CSRF header on API writes.
+- Portal requests stuck since before 2.0.1 are marked **Not in Approvals**, and a Super Admin can **Send to Approvals**.
+- **No SQL schema change.** One new grant for the portal server (re-run the security tool); `portal.db` upgrades itself.
+
+### What's new in v2.0.1
+
+The first major release since the community launch (v1.0.1). DeployFusion grows from a desktop tool into a small platform:
+
+- **Self-service portal** (IIS, Windows sign-in). Users browse a curated catalog, search **all of WinGet** live, and request apps. Requests are approved in the desktop app's Approvals tab, as before.
+- **Custom software with two reviews.** A user requests licensed or in-house software; after IT approves the request they upload the installer; IT approves the *file* (checked by SHA-256); the worker packages and publishes it.
+- **Packaging worker service** on the portal server. It builds approved requests unattended for SCCM and/or Intune, with **live progress** in the portal and in a new *Packaging progress* card on the Approvals tab.
+- **Worker certificate for Intune**, set up from Settings in three clicks (`docs/INTUNE_CERTIFICATE_SETUP.md`).
+- **HTTPS guidance and a certificate check/bind script** for the portal (`docs/PORTAL_HTTPS.md`).
+- **Security hardening** across the new surface: injection-safe script generation, every job verified against its approval, locked-down installer folders, and portal security headers (`docs/internal/TEST_REPORT_2026-09-27.md`).
+- **Portal housekeeping:** retry a failed packaging job, remove finished requests (backed up first).
 
 ---
 
@@ -58,7 +118,10 @@ This is DeployFusion's **first public release (v1.0.1)** — the tool has been i
 | 🎯 **Deploy Rings** | Stage a rollout through Pilot → Early → Broad → Production collections instead of one all-at-once deployment |
 | 📊 **Health Dashboard** | Live compliance statistics across all deployed SCCM applications |
 | 🌗 **Dark Theme** | Full dark palette across every screen, toggled instantly in Settings — local to this machine |
-| 🔐 **Flexible Auth Modes** | Interactive (user login) and unattended Intune auth via Entra App Registration — client secret or certificate |
+| 🔐 **Flexible Auth Modes** | Interactive Intune sign-in with your own account (no app registration needed), or unattended via your Entra App Registration — certificate or client secret. Chosen per machine |
+| 🌐 **Self-Service Portal** | Users request catalog, WinGet or custom software; IT approves in the app, Teams or the portal; the worker packages, publishes and delivers to the requester's devices |
+| 🩺 **Check My Setup** | One-click health check of SQL, SCCM console, Intune sign-in and certificates, webhooks and the worker — also `deployfusion doctor` for monitoring |
+| 📬 **Weekly IT Digest** | A weekly email with requests, approval times, failures, available updates and expiring certificates |
 | 🌍 **Multi-Profile** | Switch between DEV, UAT, PROD SCCM environments instantly |
 | 🔒 **Encrypted Secrets** | Client secrets are DPAPI-encrypted (Machine or CurrentUser scope, configurable) — safe for shared admin servers |
 | 📝 **Audit Logging** | Every operation is logged with operator name, machine, environment, and status — SQLite (Standalone) or SQL Server (Enterprise) |
@@ -90,16 +153,16 @@ Designed for large-scale organizational rollouts managed centrally by IT teams.
 **Features:**
 - Centralized deployment management via SQL Server audit database
 - Multi-admin coordination with approval workflows
-- Role-based access control (Admin / Operator / Read Only)
+- Role-based access control from AD security groups (Super Admin / Package Admin / Approver / Read Only) — see [docs/SECURITY_GROUPS.md](docs/SECURITY_GROUPS.md)
 - Enterprise-wide software distribution tracking
 - Approval gates for bulk operations (2+ applications)
-- Global settings sync — all admin workstations share configuration
+- Global settings sync — all admin workstations share configuration (except each machine's Intune sign-in method and secrets, which stay local)
 
 **SCCM / Intune silent install:**
 ```powershell
 # Standard enterprise install
 msiexec /i EndGridDeployFusion.msi /qn /l*v "%TEMP%\DeployFusion.log" `
-         ENTERPRISE=1 SQLSERVER=MCSCCM01 SQLDB=EndGrid_DeployFusion
+         ENTERPRISE=1 SQLSERVER=SQL01 SQLDB=EndGrid_DeployFusion
 
 # With Intune Win32 (intunewin wrapping)
 msiexec /i EndGridDeployFusion.msi /qn ENTERPRISE=1 SQLSERVER=%SQLSERVER% SQLDB=EndGrid_DeployFusion
@@ -146,10 +209,10 @@ DeployFusion supports fully unattended installations for automated deployment sc
 
 ```powershell
 # SCCM Application — Install command
-msiexec /i EndGridDeployFusion.msi /qn /l*v "%TEMP%\DF.log" ENTERPRISE=1 SQLSERVER=MCSCCM01
+msiexec /i EndGridDeployFusion.msi /qn /l*v "%TEMP%\DF.log" ENTERPRISE=1 SQLSERVER=SQL01
 
-# SCCM Application — Uninstall command
-msiexec /x {16802928-854D-4522-8395-8E3926955743} /qn
+# SCCM Application — Uninstall command (run from the folder holding the same MSI version)
+msiexec /x EndGridDeployFusion.msi /qn
 
 # Intune Win32 — Install command (wrap with IntuneWinAppUtil first)
 msiexec /i EndGridDeployFusion.msi /qn ENTERPRISE=1 SQLSERVER=%SQLSERVER% SQLDB=EndGrid_DeployFusion
@@ -172,7 +235,7 @@ Before installing or building DeployFusion, ensure the following are in place:
 | **.NET 10.0 Desktop Runtime** | [Download here](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) |
 | **SCCM Admin Console** | Must be installed. The tool auto-detects it at `E:\SCCM\AdminConsole\bin`, `C:\Program Files (x86)\Microsoft Configuration Manager\AdminConsole\bin`, or `C:\Program Files (x86)\Microsoft Endpoint Manager\AdminConsole\bin` |
 | **Network access to SCCM Site Server** | TCP port 135 (RPC) must be open |
-| **SCCM Administrator rights** | The account running the tool needs Full Administrator role in SCCM |
+| **SCCM Administrator rights** | Standalone: the account running the tool needs an SCCM role that can create applications and collections. Enterprise: granted per AD group by the security configuration tool (Start Menu → *Deploy Fusion Security Configuration*) |
 
 ### For Enterprise mode (optional)
 
@@ -180,15 +243,26 @@ Before installing or building DeployFusion, ensure the following are in place:
 |---|---|
 | **SQL Server** | Any edition — Express, Standard, or Enterprise |
 | **SQL Database** | Created automatically on first launch; default name `EndGrid_DeployFusion` |
-| **SQL permissions** | The running account needs `db_owner` on the audit database |
+| **SQL permissions** | Granted per AD group by the security configuration tool, or `DeployFusion-SqlSecurity.sql` for DBAs (no `db_owner` needed) — see [docs/SECURITY_GROUPS.md](docs/SECURITY_GROUPS.md) |
+| **AD security groups** | `EndGrid_DeployFusion_SuperAdmin`, `_PackageAdmin`, `_Approver`, `_ReadOnlyAdmin` — created (if missing) by the security configuration tool offered at the end of setup. Add members **before** upgrading other machines; users in none of them cannot open the app |
 
 ### For Intune publishing (optional)
 
 | Requirement | Details |
 |---|---|
-| **Microsoft Entra App Registration** | Required for unattended mode (see [Entra Setup](#-entra-app-registration-setup)) — client secret or certificate |
+| **Microsoft Entra App Registration** | Only for unattended mode and the portal's worker (see [Entra Setup](#-entra-app-registration-setup)) — certificate or client secret. Interactive sign-in needs none |
 | **Internet connectivity** | Required to reach `graph.microsoft.com` |
 | **IntuneWinAppUtil.exe** | Downloaded automatically on first Intune publish |
+
+### For the self-service portal (optional, Enterprise only)
+
+| Requirement | Details |
+|---|---|
+| **Windows Server with IIS** | Windows Authentication role service enabled |
+| **ASP.NET Core Hosting Bundle 10** | The installer refuses `PORTAL=1` without it |
+| **Configuration Manager console** on the same server | The packaging worker publishes with it |
+| **SQL and SCCM rights for the server** | `DOMAIN\SERVER$` gets `df_service` in SQL and the *DeployFusion Package Admin* SCCM role from the security configuration tool |
+| **Graph permissions (Intune delivery)** | `User.Read.All`, `Device.Read.All`, `GroupMember.ReadWrite.All` on the app registration |
 
 ---
 
@@ -196,12 +270,18 @@ Before installing or building DeployFusion, ensure the following are in place:
 
 ### Option 1: Install from MSI (Recommended)
 
-1. Download the latest `EndGridDeployFusion-1.0.1.msi` from the [Releases](https://github.com/endgridlabs/DeployFusion/releases) page.
+1. Download the latest `EndGridDeployFusion-2.3.0.msi` from the [Releases](https://github.com/endgridlabs/DeployFusion/releases) page.
 2. Verify the download against the **SHA-256** hash published with the release, and check the digital signature (*Properties → Digital Signatures*).
 3. Run the installer. It will install to `C:\Program Files\Deploy Fusion\` by default.
 4. Launch **EndGrid DeployFusion** from the Start Menu.
 
 > **Enterprise rollout:** Use the silent install command above with `ENTERPRISE=1` and `SQLSERVER` properties to pre-configure every workstation from SCCM or Intune.
+
+> **Self-service portal server:** add `PORTAL=1` to install the portal in IIS (`http(s)://<server>/deployfusion`) and the packaging worker service:
+> ```powershell
+> msiexec /i EndGridDeployFusion.msi PORTAL=1 ENTERPRISE=1 SQLSERVER=<sql-server> SQLDB=EndGrid_DeployFusion
+> ```
+> Admin workstations don't need `PORTAL=1`. See [docs/PORTAL.md](docs/PORTAL.md#installing).
 
 ### Option 2: Build from Source
 
@@ -220,7 +300,7 @@ dotnet build DeployFusion.csproj --configuration Release
 .\bin\Release\net10.0-windows\DeployFusion.exe
 ```
 
-> **Note:** Building requires the SCCM Admin Console to be installed on the build machine, as the SCCM SDK DLLs are referenced from the console's `bin` folder.
+> **Note:** Building requires the SCCM Admin Console on the build machine, as the SCCM SDK DLLs are referenced from the console's `bin` folder. If it is installed somewhere unusual (or on another server), set `$env:AdminConsoleBinPath` to its `AdminConsole\bin` folder. `Build-Msi.ps1` refuses to package without it.
 
 ### Option 3: Build the MSI Installer
 
@@ -228,11 +308,25 @@ dotnet build DeployFusion.csproj --configuration Release
 # Requires .NET 10 SDK
 .\Build-Msi.ps1
 
-# With code signing
+# With code signing (signs the MSI and the Setup EXE, SHA-256 + timestamp)
 .\Build-Msi.ps1 -SignCertThumbprint "YOUR_CERT_THUMBPRINT"
+
+# Internal test builds: a self-signed certificate, trusted only where you deploy its .cer
+.\Setup\Release\New-TestSigningCertificate.ps1
 
 # Output: dist\EndGridDeployFusion.msi
 ```
+
+### Upgrading to 2.3.0
+
+1. Back up `portal.db` (`C:\ProgramData\EndGrid\DeployFusion\` or its `Portal\` subfolder) and any edited `appsettings.json` (worker and portal).
+2. **Re-run the SQL security script** (`DeployFusion-SqlSecurity.sql`, or the *Deploy Fusion Security Configuration* tool) as a sysadmin. Until it has run, the worker refuses every portal job.
+3. Install the 2.3.0 MSI over the previous version with the same properties, on the portal server and on admin workstations.
+4. On the portal server, run DeployFusion **as administrator** → *Settings → Worker certificate* → *Create certificate…*, upload the `.cer` to your app registration, then *Test sign-in & restart worker*.
+5. Rotate the Intune client secret if an earlier version saved one, and turn off *Trust server certificate* once SQL Server has a trusted certificate.
+6. Run **Settings → Check my setup** on each machine.
+
+Coming from 2.0.1 or 2.1.0, also follow the [2.2 upgrade steps](docs/release-notes/RELEASE_NOTES_2.2.0.md). Full 2.3 steps: [release notes](docs/release-notes/RELEASE_NOTES_2.3.0.md#upgrading).
 
 ---
 
@@ -262,14 +356,21 @@ On first launch, the **First-Run Wizard** guides you through selecting your depl
 
 ### 3. Configure Intune (Optional)
 
-If you plan to publish applications to Intune:
+If you plan to publish applications to Intune (full guide, permissions and troubleshooting: **[docs/INTUNE_SETUP.md](docs/INTUNE_SETUP.md)**):
 
-#### Interactive Login (Simpler)
+#### Interactive Login (no certificate or app registration needed)
+
+For admins who can create Intune apps and groups but cannot create app registrations or upload certificates.
 
 1. Leave the **"Use Unattended App Registration"** checkbox **unchecked**.
-2. When you publish to Intune, a browser window will open for you to sign in with your Microsoft account. Your session is cached for future operations.
+2. Leave **Directory (Tenant) ID** and **Application (Client) ID** blank to use Microsoft's **Microsoft Graph Command Line Tools** app (`14d82eec-204b-4c2f-b7e8-296a70dab67e`) with any work or school account. Or enter your own tenant and a public-client app registration of your own.
+3. When you publish to Intune, a browser window opens for you to sign in. The token is kept in memory for this session only, and it carries **only your own Intune rights**; no secret is stored.
+
+> The first time, your tenant may say *Need admin approval*. An admin consents once for the organisation to `DeviceManagementApps.ReadWrite.All` and `Group.ReadWrite.All` on Microsoft Graph Command Line Tools (for example `Connect-MgGraph -Scopes DeviceManagementApps.ReadWrite.All,Group.ReadWrite.All` and *Consent on behalf of your organization*).
 
 #### Unattended / Service Account Mode (Recommended for Servers)
+
+This is per machine: each admin workstation and server chooses its own mode, because the secret or certificate it needs never leaves that machine.
 
 1. Check **"Use Unattended App Registration (Client Secret instead of Interactive Login)"**.
 2. Enter the three credentials from your Entra App Registration:
@@ -515,9 +616,34 @@ Click **Manage Apps** to browse all SCCM applications (and **Intune Apps** for W
 
 ---
 
+## 🌐 Self-Service Portal & Packaging Worker
+
+*Enterprise mode.* People in your domain sign in with their Windows account, browse a curated catalog (or search all of WinGet), and request software. IT reviews each request in the desktop **Approvals** tab, in **Teams**, or on the portal's **Review** page. The **packaging worker** service on the portal server then builds the approved app with PSADT, publishes it to SCCM and/or Intune, adds it to the requester's devices, and reports install status back.
+
+| Who | What they do in the portal |
+|---|---|
+| **Everyone** (any domain account) | Browse the catalog by category, see what colleagues in their department asked for, request catalog/WinGet apps or custom software (with typical approval time shown), request for colleagues or devices, upload an installer after approval, follow live progress and install status, ask for removal |
+| **Approver**, **Super Admin** | Review page: approve or reject (never their own request), pre-approved requests listed first, scan results of uploaded installers |
+| **Package Admin**, **Approver**, **Super Admin** | Jobs (queue, live logs, worker health, updates available) and Dashboard |
+| **Package Admin**, **Super Admin** | Retry failed jobs, request updates of published apps |
+| **Super Admin** | Pause/resume the queue, remove finished requests, send stranded requests to Approvals, keep the **pre-approved apps** list, mark apps **safe to update** |
+
+- **Custom software is reviewed twice:** once as a request, then the uploaded file (checked by SHA-256 and scanned with Defender) before anything is packaged.
+- **Every job is verified against its approval** in the shared SQL database before the worker builds it. Pre-approval and safe-to-update only label, order or raise requests; neither approves anything.
+- **Teams alerts and a weekly IT digest** keep IT informed without opening the portal (`Worker:TeamsAlerts`, `Worker:Digest`).
+- **JSON API** at `/deployfusion/api/v1` for ServiceNow and scripts ([docs/PORTAL_API.md](docs/PORTAL_API.md)).
+
+**Guides:** [Portal quick-start](docs/PORTAL_QUICKSTART.md) · [Portal guide](docs/PORTAL.md) · [Configuration reference](docs/CONFIGURATION.md) · [Teams notifications](docs/TEAMS_NOTIFICATIONS_SETUP.md) · [Teams approval](docs/TEAMS_APPROVAL_SETUP.md) · [Intune sign-in](docs/INTUNE_SETUP.md) · [HTTPS](docs/PORTAL_HTTPS.md) · [Requester notifications](docs/REQUESTER_NOTIFICATIONS.md) · [Test install](docs/TEST_INSTALL.md) · [Worker Intune certificate](docs/INTUNE_CERTIFICATE_SETUP.md) · [Worker troubleshooting](docs/WORKER_TROUBLESHOOTING.md)
+
+---
+
 ## 🔔 Teams Notifications & Approvals
 
-DeployFusion posts real-time cards to Microsoft Teams (or any compatible incoming webhook endpoint) so your team stays informed without checking the app — and Enterprise approvers can act **directly from the card**, with real Approve/Reject buttons (see `TEAMS_APPROVAL_SETUP.md`).
+DeployFusion posts real-time cards to Microsoft Teams (or any compatible incoming webhook endpoint) so your team stays informed without checking the app — and Enterprise approvers can act **directly from the card**, with real Approve/Reject buttons (see `docs/TEAMS_APPROVAL_SETUP.md`).
+
+> **Using the self-service portal with Intune?** The worker service on the portal server needs its
+> own sign-in certificate: a one-time setup from **Settings → Worker certificate**. See
+> `docs/INTUNE_CERTIFICATE_SETUP.md`. Workstations and client devices need nothing.
 
 ### Setup
 
@@ -525,12 +651,12 @@ In **Settings → Notifications**, configure one or more webhook URLs:
 
 | Setting | Event |
 |---|---|
-| **General webhook** (`NotificationWebhookUrl`) | Catch-all — fires for all event types if specific URLs are not set |
-| **Deployments** (`WebhookUrlDeployments`) | SCCM / Intune deployment results and ring promotions |
-| **Version Alerts** (`WebhookUrlVersionAlerts`) | WinGet version update detected for a deployed app |
-| **Approvals** (`WebhookUrlApprovals`) | Approval requests and rejection results (Enterprise mode) |
+| **General webhook** (`NotificationWebhookUrl`) | Catch-all for every card that has no webhook of its own |
+| **Deployments** (`WebhookUrlDeployments`) | Deployment results, rejections, ring promotions, compliance digest, portal request outcomes |
+| **Version Alerts** (`WebhookUrlVersionAlerts`) | WinGet version update detected for a deployed or portal-published app |
+| **Approvals** (`WebhookUrlApprovals`) | Bulk approval requests, portal requests (new, reminder, decision), failed installer scans |
 
-Specific URLs take precedence over the general webhook. You can route each event type to a different Teams channel.
+Specific URLs take precedence over the general webhook; any one of them is enough to turn notifications on. You can route each event type to a different Teams channel. Creating the webhooks (Teams **Workflows**) and the full card list: **[docs/TEAMS_NOTIFICATIONS_SETUP.md](docs/TEAMS_NOTIFICATIONS_SETUP.md)**. All settings in one place: **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**.
 
 ### Notification Types
 
@@ -540,8 +666,11 @@ Posted after every SCCM or Intune packaging operation — success or failure. In
 #### 🔔 Approval Requests
 When a bulk operation (2+ apps) is queued for approval in Enterprise mode, a card is posted immediately with **Approve / Reject buttons** so approvers can act without opening DeployFusion.
 
+#### 🌐 Portal Requests
+Posted by the portal's worker for each new self-service request (who, what, why, with an **Open review** button), as a reminder while it waits (24 h by default, up to 3 times, each with a fresh Approve/Reject card), and when it is decided and published. Pre-approved apps are titled *⚡ Pre-approved app request*.
+
 #### ✕ Rejection Notifications
-If an approver rejects a queued operation, a rejection card is posted with the app name, operation type, and the name of the rejecting admin.
+If an approver rejects a queued operation, a rejection card is posted to the Deployments webhook with the app name, operation type, and the name of the rejecting admin.
 
 #### ⬆ Version Update Alerts
 Triggered when WinGet reports a newer version of a deployed application (via scheduled monitoring or on-demand check). Includes the app name, currently deployed version, and the latest available version.
@@ -583,6 +712,8 @@ The data grid shows per-collection compliance percentages with an inline progres
 | Icon Fetching | `IconFetcher.cs` — multi-source web fetching |
 | Settings | JSON file at `%ProgramData%\EndGrid\DeployFusion\appsettings_v2.json` |
 | MSI Installer | WiX v5 SDK |
+| Self-service portal | ASP.NET Core Razor Pages (.NET 10) in IIS, Windows authentication, no client-side script |
+| Packaging worker | .NET 10 Windows service (LocalSystem); queue in SQLite `portal.db`, approvals in the Enterprise SQL database |
 
 Full third-party credits (licenses, what's bundled vs. what's a build-time NuGet
 reference) are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -682,40 +813,29 @@ dotnet test DeployFusion.Tests/DeployFusion.Tests.csproj -f net10.0
 
 ```
 DeployFusion/
-├── MainWindow.xaml              # Main UI — all panels
-├── MainWindow.xaml.cs           # UI code-behind and event handlers
-├── MainWindow.BulkImport.cs     # Bulk packaging panel logic
-├── MainWindow.MultiPackage.cs   # Custom Package Model panel logic
-├── MainWindow.Migration.cs      # Migration assistant panel logic
-├── MainWindow.Supersedence.cs   # Supersedence manager panel logic
-├── SCCMAutomation.cs            # All SCCM operations (WMI/SDK)
-├── IntuneAutomation.cs          # Intune pipeline (package, upload, assign)
-├── PSADTBuilder.cs              # PSADT v4 wrapper generation
-├── BulkPackagingManager.cs      # Batch packaging orchestration
-├── MigrationAssistant.cs        # Legacy app migration logic
-├── SupersedenceManager.cs       # Supersedence chain management
-├── AddOnComponentResolver.cs    # Custom Package Model add-on persistence/resolution
-├── ConfigManager.cs             # Settings load/save/encrypt
-├── AuditDatabase.cs             # SQLite / SQL Server audit log
-├── ThemeManager.cs              # Light/Dark theme switching
-├── IconFetcher.cs               # Web-based icon retrieval
-├── App.xaml                     # WPF application entry point
-├── App.xaml.cs                  # App startup and global exception handling
-├── Directory.Build.props        # Single version source for app + MSI
-├── PSADT.zip                    # Embedded PSADT v4 template
-├── logo.png                     # Application logo
-├── App.ico                      # Application icon (32-bit ARGB, multi-size)
-├── DeployFusion.Tests/          # xUnit test project (multi-targeted)
-├── LandingPage/                 # Product landing page source
-│   ├── index.html
-│   ├── style.css
-│   ├── app.js
-│   └── logo.png
-└── Setup/
-    ├── Setup.wixproj            # WiX v5 SDK project
-    ├── Product.wxs              # MSI installer definition
-    ├── Components.wxs           # Auto-harvested publish output
-    └── Generate-Assets.ps1      # Installer bitmap/icon generation
+├── DeployFusion.csproj          # WPF desktop app (net10.0-windows)
+│   ├── MainWindow.xaml(.cs)     #   shell; one partial per feature: MainWindow.PackageApp.cs,
+│   │                            #   .ManageApps, .BulkImport, .IntuneApps, .Approvals, .AuditLog, ...
+│   ├── IntuneAutomation*.cs     #   Intune publishing (Graph)
+│   ├── SupersedenceManager.cs, MigrationAssistant.cs, DeploymentRingManager.cs
+│   ├── FirstRunWizard, SecuritySetupPanel, WorkerCertificateRunner.cs
+│   └── PSADT.zip                #   embedded PSADT v4 template
+├── DeployFusion.Core/           # Platform-neutral engine (plain net10.0): PSADT builder, WinGet,
+│                                #   settings/DPAPI, audit + approval store (SQLite / SQL Server),
+│                                #   RBAC, portal request store, queue, delivery, notifications, scanning
+├── DeployFusion.Sccm/           # ConfigMgr Admin Console SDK layer (net10.0-windows, no WPF)
+├── DeployFusion.Portal/         # Self-service portal: ASP.NET Core Razor Pages + /api/v1
+├── DeployFusion.Worker/         # Packaging worker service (drains the queue, delivers, reports status)
+├── DeployFusion.Cli/            # Headless CLI over Core (inspect, catalog, resolve, doctor)
+├── DeployFusion.Tests/          # xUnit (multi-targeted: net10.0 + net10.0-windows)
+├── SccmSdkStubs/                # Compile-only SDK stubs for builds without the console
+├── Sccm.AdminConsole.props      # SDK reference block shared by the app and Sccm projects
+├── Directory.Build.props        # Single version source for every project + MSI
+├── Setup/                       # WiX v5 MSI (Product.wxs, Portal.wxs, ...), Security/, Portal/, Intune/ scripts
+├── Bundle/                      # WiX bundle
+├── Build-Msi.ps1                # Publishes app, portal and worker; builds and signs the MSI
+├── docs/                        # Guides (PORTAL.md, PORTAL_API.md, SECURITY_GROUPS.md, ...) and release notes
+└── LandingPage/                 # Product landing page source
 ```
 
 ---
@@ -740,7 +860,15 @@ Ensure the SCCM Site Server is reachable from the machine running DeployFusion o
 
 ### "Intune App Secret Key is missing"
 
-The **"Use Unattended App Registration"** checkbox is enabled but no secret was saved. Go to Settings, expand the Entra fields, enter the Client Secret, and click **Save Settings**.
+The **"Use Unattended App Registration"** checkbox is enabled on this machine but no secret or certificate was saved here. Either enter the Client Secret (or a certificate thumbprint) in Settings and click **Save Settings**, or untick the box to sign in with your own account. **Settings → Check my setup** shows which applies.
+
+### "Need admin approval" when signing in to Intune
+
+Your tenant has not consented to the app you sign in through. With blank tenant and client IDs that is Microsoft Graph Command Line Tools: an admin consents once to `DeviceManagementApps.ReadWrite.All` and `Group.ReadWrite.All` for the organisation (see [Configure Intune](#3-configure-intune-optional)).
+
+### Check my setup / `deployfusion doctor` reports a failure
+
+Each failed line says what to do. `doctor` exits with code **3** while anything fails, so monitoring can alert on it; `doctor --host-only` skips the setup checks on build machines.
 
 ### "IntuneWinAppUtil exited with code 1"
 
